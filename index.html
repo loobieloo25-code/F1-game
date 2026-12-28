@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Last to First</title>
-<meta name="claude:search" content="An endless one-thumb open-wheel racing game in the spirit of Formula 1 and Flappy Bird. Drag to steer, slingshot past cars, and see how many you can overtake before one crash ends the run. Twisting road, hazards and rising speed, plus coins, shields, missions, unlockable cars and a ladder of computer rivals to climb. There is also a daily track, prize crates, badges, rare gold cars and collectable trails.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Last to First">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="An endless one-thumb open-wheel racing game in the spirit of Formula 1 and Flappy Bird. Drag to steer, slingshot past cars, and see how many you can overtake before one crash ends the run. Twisting road, hazards and rising speed, plus coins, shields, missions, unlockable cars and a ladder of computer rivals to climb. There is also a daily track, prize crates, badges, rare gold cars, magnet and turbo power-ups, challenge links and collectable trails.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800;1,900&family=Barlow:wght@500;600&display=swap">
 <style>
@@ -154,7 +158,7 @@ input{font:600 16px/1 var(--body);min-width:0;padding:9px 8px;background:var(--r
   <details><summary>Chase a friend's score</summary>
     <div class="friend"><input id="fName" maxlength="8" placeholder="Name" aria-label="Friend's name" autocomplete="off"><input id="fScore" type="number" min="1" max="9999" inputmode="numeric" placeholder="Score" aria-label="Friend's score"><button id="fSet">Set</button></div>
     <p id="fNow"></p></details>
-  <ul class="how"><li><b>Drag</b> to steer, or use ← →</li><li><b>Dodge</b> cars, cones and wheels. Oil makes you slide</li><li><b>Tuck in</b> behind a car, then swerve out to slingshot</li><li><b>Grab</b> coins for new cars, and a shield to survive a hit</li></ul>
+  <ul class="how"><li><b>Drag</b> to steer, or use ← →</li><li><b>Dodge</b> cars, cones and wheels. Oil makes you slide</li><li><b>Tuck in</b> behind a car, then swerve out to slingshot</li><li><b>Grab</b> coins for new cars, a shield to survive a hit, and magnets and turbos</li></ul>
   <div class="foot"><button class="link" id="soundLink">Sound on</button><button class="link" id="musicLink">Music on</button><claude-share></claude-share></div>
 </div></div>
 <div id="cont" class="overlay" hidden><div class="card">
@@ -177,7 +181,7 @@ input{font:600 16px/1 var(--body);min-width:0;padding:9px 8px;background:var(--r
   <div class="xp"><span id="rLevel"></span><div class="meter"><i id="rXp"></i></div></div>
   <ul class="missions" id="rMissions" aria-label="Missions"></ul>
   <p id="rCoins"></p>
-  <div class="foot"><button class="link" id="rCopy">Copy my score</button><button class="link" id="rGarage">Garage</button></div>
+  <div class="foot"><button class="link" id="rCopy">Challenge a friend</button><button class="link" id="rGarage">Garage</button></div>
 </div></div>
 <div id="paused" class="overlay" hidden><div class="card"><h2>Paused</h2><button class="primary" id="resume">Resume</button></div></div>
 </div>
@@ -348,7 +352,7 @@ function scored(r){
     sfx.purple();
   }
   if(!r.record&&save.best>0&&r.score>save.best){r.record=true;flash('NEW BEST','Every pass counts now');confetti(r);sfx.purple()}
-  if(save.friend&&!r.friendDone&&r.score>save.friend.score){r.friendDone=true;flash('YOU BEAT '+save.friend.name,'Copy your score and send it');confetti(r);sfx.purple()}
+  if(save.friend&&!r.friendDone&&r.score>save.friend.score){r.friendDone=true;flash('YOU BEAT '+save.friend.name,'Challenge them back');confetti(r);sfx.purple()}
 }
 
 /* ---------- coins and shields ---------- */
@@ -359,12 +363,15 @@ function pickups(r){
     r.nextC+=850+q()*500;
   }
   while(r.nextS<r.dist+PY()+160){r.items.push({d:r.nextS,u:r.rS()*1.2-.6,type:'shield'});r.nextS+=9000+r.rS()*4000}
+  while(r.nextB<r.dist+PY()+160){r.items.push({d:r.nextB,u:((r.bonusN*37%11)/10-.5)*1.1,type:r.bonusN%2?'turbo':'magnet'});r.bonusN++;r.nextB+=6500}
   for(const it of r.items){
     if(Math.abs(it.d-r.dist)>40||Math.abs(carX(r,it)-r.x)>29)continue;
     it.got=true;
     if(it.type==='coin'){
       r.stat.coins++;save.coins++;if(r.purple<=0)r.battery=Math.min(1,r.battery+.018);sfx.coin(r.stat.coins);
       for(let i=0;i<5;i++)r.parts.push({x:r.x+rand(-10,10),y:PY()-30,vx:rand(-70,70),vy:rand(-110,-20),t:0,life:.3,s:3,c:'#ffe066',world:false});
+    }else if(it.type==='magnet'){r.magnet=7;flash('MAGNET','Coins come to you');sfx.purple()
+    }else if(it.type==='turbo'){r.purple=Math.max(r.purple,3);flash('TURBO','Untouchable');sfx.purple()
     }else{r.shield=true;pop(r,'SHIELD ON','#66d9ff',r.x,PY()-64,26);sfx.purple()}
   }
   r.items=r.items.filter(it=>!it.got&&it.d>r.dist-200);
@@ -376,6 +383,10 @@ function drawPickups(r){
     if(it.type==='coin'){
       const w=Math.max(.2,Math.abs(Math.cos(r.clock*5+it.d*.02)));
       ctx.save();ctx.translate(x,y);ctx.scale(w,1);disc(0,0,10,'#b8860b');disc(0,0,8,'#ffd426');rect(-1.5,-4.5,3,9,'#fff3b0');ctx.restore();
+    }else if(it.type==='magnet'||it.type==='turbo'){
+      const m=it.type==='magnet';disc(x,y,20+Math.sin(r.clock*7)*2,m?'rgba(255,80,110,.35)':'rgba(180,76,255,.4)');disc(x,y,14,m?'#e8334f':'#8a2be2');
+      if(m){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y-1,6,0,Math.PI);ctx.stroke();rect(x-8,y-8,4,7,'#fff');rect(x+4,y-8,4,7,'#fff')}
+      else poly([x+2,y-11,x-6,y+2,x-1,y+2,x-3,y+11,x+6,y-3,x+1,y-3],'#ffffff');
     }else{
       disc(x,y,19+Math.sin(r.clock*7)*2,'rgba(80,200,255,.3)');disc(x,y,14,'#1098e0');
       poly([x-7,y-8,x,y-10,x+7,y-8,x+6,y+2,x,y+9,x-6,y+2],'#ffffff');
@@ -396,6 +407,7 @@ function claimDaily(){
     streakMsg='Day '+save.streak+' streak: +'+bonus+' coins. Tomorrow +'+Math.min(80,bonus+10)+'.';
   }else streakMsg='Day '+save.streak+' streak. Tomorrow +'+Math.min(80,20+save.streak*10)+' coins.';
 }
+const title=()=>['Rookie','Junior','Contender','Pro','Ace','Champion','Legend'][Math.min(6,Math.floor((save.dlevel-1)/3))];
 const xpNeed=()=>25+save.dlevel*10;
 function addXp(n){save.xp+=n;let ups=0;while(save.xp>=xpNeed()){save.xp-=xpNeed();save.dlevel++;save.crates++;ups++}return ups}
 const TRAILS=[{name:'None'},
@@ -465,7 +477,7 @@ function makeRace(daily){
   const off=daily?dayNum()%TRACKS.length:0,seed=dayNum()*7,src=k=>daily?seeded(seed+k):Math.random;
   const r={i:0,T:Object.assign({},TRACKS[0],{wave:900,half:120}),V:400,cars:[],finishD:Infinity,dist:0,speed:0,t:0,clock:0,x:VW/2,tx:VW/2,vx:0,
     boost:0,purple:0,shake:0,sling:0,battery:0,tow:null,towGap:0,damage:0,score:0,passes:0,level:1,made:0,nextD:330,haz:[],nextH:1500,slip:0,
-    items:[],nextC:900,nextS:5000,shield:false,ghost:0,white:0,streak:0,lastClose:-9,rank:20,record:false,done:[],banked:false,stat:{close:0,sling:0,purple:0,coins:0,shield:0,gold:0},lastGold:0,path:[],
+    items:[],nextC:900,nextS:5000,shield:false,ghost:0,white:0,streak:0,lastClose:-9,rank:20,record:false,done:[],banked:false,stat:{close:0,sling:0,purple:0,coins:0,shield:0,gold:0},lastGold:0,path:[],nextB:2600,bonusN:0,magnet:0,
     daily:!!daily,offset:off,rC:src(1),rH:src(2),rP:src(3),rS:src(4),continued:false,slow:0,offerT:0,friendDone:false,endT:0,parts:[],pops:[]};
   for(const k of ['theme','ground','verge','road','night','rain','grip'])r.T[k]=TRACKS[off][k];
   return r;
@@ -637,6 +649,7 @@ function step(dt){
   r.dist+=r.speed*dt;
   const shift=(roadX(r,r.dist)-before)*.65;r.x+=shift;r.tx+=shift;
   r.boost=Math.max(0,r.boost-dt);r.purple=Math.max(0,r.purple-dt);r.slip=Math.max(0,r.slip-dt);r.ghost=Math.max(0,r.ghost-dt);
+  if(r.magnet>0){r.magnet-=dt;for(const it of r.items){const dd=it.d-r.dist;if(it.type==='coin'&&dd>-30&&dd<230)it.u+=((r.x-roadX(r,it.d))/r.T.half-it.u)*Math.min(1,dt*9)}}
   steer(r,dt);
   if(off&&r.parts.length<140)r.parts.push({x:r.x+rand(-14,14),y:PY()+28,vx:rand(-50,50),vy:rand(-20,40),t:0,life:.45,s:rand(3,6),c:r.T.verge,world:true});
   const tr=TRAILS[save.trail];
@@ -884,7 +897,7 @@ function drawMenu(){
   $('mBest').textContent=save.best?'Best '+save.best+' · Ranked P'+rankFor(save.best)+' of 20':'You are ranked P20 of 20';
   $('mMissions').innerHTML=missionRows(null);
   $('mStreak').textContent=streakMsg;
-  $('mLevel').textContent='Driver level '+save.dlevel+' · '+(xpNeed()-save.xp)+' XP to next crate';
+  $('mLevel').textContent=title()+' · level '+save.dlevel+' · '+(xpNeed()-save.xp)+' XP to next crate';
   $('mXp').style.width=save.xp/xpNeed()*100+'%';
   const today=save.daily.date===dayKey()?save.daily.best:0;
   $('dailyGo').textContent='Daily: '+TRACKS[dayNum()%TRACKS.length].name+(today?' · best '+today:'');
@@ -914,7 +927,7 @@ function showResult(r){
   const ups=addXp(r.passes+Math.floor(r.stat.coins/3)),fresh=awardBadges(r);persist();
   $('rBadges').textContent=fresh.length?'New badge'+(fresh.length>1?'s':'')+': '+fresh.map(i=>BADGES[i][0]).join(', ')+' (+'+30*fresh.length+' coins)':'';
   put('rLevel',(ups?'LEVEL UP! ':'')+'Driver level '+save.dlevel+' · '+(xpNeed()-save.xp)+' XP to next crate');
-  $('rXp').style.width=save.xp/xpNeed()*100+'%';$('rPrize').textContent='';$('rCopy').textContent='Copy my score';crateButtons();
+  $('rXp').style.width=save.xp/xpNeed()*100+'%';$('rPrize').textContent='';$('rCopy').textContent='Challenge a friend';crateButtons();
   put('rHead',record&&old?'New best!':'Crashed');put('rPos',String(r.score));
   $('rPos').className=record?'p1':'';
   put('rGap',record?'Level '+r.level+'. Now beat it.':!r.score?'Steer around the car ahead to score.':r.score===old?'You matched your best. One more pass!':(old-r.score+1)+' more to beat your best of '+old+'.');
@@ -966,10 +979,13 @@ $('fSet').onclick=()=>{
   save.friend=name&&score>0?{name,score:Math.min(9999,score)}:null;persist();drawMenu();
 };
 $('result').addEventListener('click',e=>{if(e.target===$('result')&&performance.now()-resultAt>700)again()});
+const SHARE='https://loobieloo25-code.github.io/F1-game/';
 $('rCopy').onclick=()=>{
-  const text='I scored '+G.score+' on '+(G.daily?"today's Last to First daily track":'Last to First')+'. Beat that.';
-  const fail=()=>{$('rCopy').textContent=text};
-  try{navigator.clipboard.writeText(text).then(()=>{$('rCopy').textContent='Copied. Send it to a friend'},fail)}catch(e){fail()}
+  const url=SHARE+(G.daily?'':'?beat='+G.score);
+  const text='I scored '+G.score+' on '+(G.daily?"today's Last to First daily track":'Last to First')+'. Beat that: '+url;
+  const show=()=>{$('rCopy').textContent=text};
+  const copy=()=>{try{navigator.clipboard.writeText(text).then(()=>{$('rCopy').textContent='Copied. Send it to a friend'},show)}catch(e){show()}};
+  if(navigator.share)navigator.share({text}).catch(e=>{if(!e||e.name!=='AbortError')copy()});else copy();
 };
 $('musicLink').onclick=()=>{save.noMusic=!save.noMusic;sfx.init();persist();soundUI()};$('rGarage').onclick=()=>{if(performance.now()-resultAt>350)openMenu()};
 $('liveries').onclick=e=>{
@@ -994,7 +1010,10 @@ function boot(hot){
   
   resize();
   if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);else addEventListener('resize',resize);
-  claimDaily();soundUI();openMenu();requestAnimationFrame(frame);
+  claimDaily();
+  const beat=Math.floor(+new URLSearchParams(location.search).get('beat'));
+  if(beat>0&&beat<10000){save.friend={name:'RIVAL',score:beat};persist();streakMsg='You have been challenged: beat '+beat+'. '+streakMsg}
+  soundUI();openMenu();requestAnimationFrame(frame);
 }
 try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>({save}))}catch(e){}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
